@@ -27,7 +27,7 @@ hasBranchData('004');         // true：這家銀行有分行資料（沒有就�
 branchesOf('004');            // { '0037': '營業部', '0059': '公庫部', … }
 splitBranchCode('004-0037');  // { bank: '004', branch: '0037' }；也收 '0040037'、'004 0037'
 TW_BANKS;                     // [{ code: '000', name: '中央銀行國庫局' }, { code: '004', name: '臺灣銀行' }, …]
-BANK_DATA_META.dataDate;      // '2026-11-12'
+BANK_DATA_META.dataDate;      // '2026-12-10'
 ```
 
 查不到一律回 `null`，不丟例外。`splitBranchCode` 只看格式（7 個數字），不保證代碼存在；要確認存在請接著呼叫 `branchName`。
@@ -44,8 +44,8 @@ BANK_DATA_META.dataDate;      // '2026-11-12'
 
 | 資料 | 出處 | 授權 | 資料日期 | 筆數 |
 |---|---|---|---|---|
-| 銀行（總機構）代碼與名稱 `banks.json` | 財金資訊股份有限公司「總分支機構位置」[`R2_Location.csv`](https://www.fisc.com.tw/TC/OPENDATA/R2_Location.csv)（[政府資料開放平臺 24323](https://data.gov.tw/dataset/24323)） | [政府資料開放授權條款第1版](https://data.gov.tw/license) | 2026-11-12 | 296 家 |
-| 分行代碼與名稱 `branches.json` | 同上 | 同上 | 2026-11-12 | 4,989 個分行 |
+| 銀行（總機構）代碼與名稱 `banks.json` | 財金資訊股份有限公司「總分支機構位置」[`R2_Location.csv`](https://www.fisc.com.tw/TC/OPENDATA/R2_Location.csv)（[政府資料開放平臺 24323](https://data.gov.tw/dataset/24323)） | [政府資料開放授權條款第1版](https://data.gov.tw/license) | 2026-12-10 | 296 家 |
+| 分行代碼與名稱 `branches.json` | 同上 | 同上 | 2026-12-10 | 4,990 個分行 |
 
 - 「資料日期」（`dataDate`）＝資料內容最後一次有變、從官方下載的那天。
 - 收錄範圍照官方檔：本國銀行、外商銀行在臺分行、信用合作社、農漁會信用部、中華郵政（700）。
@@ -61,7 +61,7 @@ BANK_DATA_META.dataDate;      // '2026-11-12'
 
 ### 下載被擋時
 
-2026-11-12 實測：財金網站對程式下載回 **HTTP 403**（本機、GitHub Actions 都一樣）。我們不換身分、不繞路硬闖，所以每月排程目前只會在執行摘要記「被擋」，`checkedOn` 不動。
+財金網站對程式下載時好時壞：2026-11-12、11-16 回 **HTTP 403**（本機、GitHub Actions 都一樣），2026-12-10 本機直接下載又成功。我們不換身分、不繞路硬闖，被擋的那次排程只在執行摘要記「被擋」，`checkedOn` 不動。
 
 `checkedOn` 超過 45 天時，用一般瀏覽器從 [data.gov.tw 24323](https://data.gov.tw/dataset/24323) 下載 `R2_Location.csv`，再跑：
 
@@ -81,7 +81,7 @@ python3 scripts/update-bank.py --csv 下載的檔.csv
 
 Lookup tables for Taiwanese bank codes (3 digits) and branch codes (4 digits): `bankName('004')` → `'臺灣銀行'`, `branchName('004', '0037')` → `'營業部'`, plus `splitBranchCode('004-0037')` for the 7-digit combined form. Unknown codes return `null`. Names are in Traditional Chinese, exactly as published.
 
-Data comes from the Financial Information Service Co. (FISC) open dataset “總分支機構位置” ([data.gov.tw/dataset/24323](https://data.gov.tw/dataset/24323)), released under Taiwan's Open Government Data License v1.0. Every data file carries its source and `dataDate` (currently 2026-11-12: 296 institutions, 4,989 branches), also exposed as `BANK_DATA_META`. Zero dependencies, pure ESM; runs on Node.js 22+, bundlers and Cloudflare Workers. A monthly workflow compares against the official file; the official site currently blocks automated downloads (HTTP 403), so updates may require a manual browser download — see `status.json` for the last successful check.
+Data comes from the Financial Information Service Co. (FISC) open dataset “總分支機構位置” ([data.gov.tw/dataset/24323](https://data.gov.tw/dataset/24323)), released under Taiwan's Open Government Data License v1.0. Every data file carries its source and `dataDate` (currently 2026-12-10: 296 institutions, 4,990 branches), also exposed as `BANK_DATA_META`. Zero dependencies, pure ESM; runs on Node.js 22+, bundlers and Cloudflare Workers. A monthly workflow compares against the official file; the official site sometimes blocks automated downloads (HTTP 403 in November 2026; direct download worked again on 2026-12-10), so an update may require a manual browser download — see `status.json` for the last successful check.
 
 Works well with [`@joelincc/tw-bank-statement`](https://github.com/joepspsps2/tw-bank-statement), which parses Taiwanese online-banking statement exports.
 

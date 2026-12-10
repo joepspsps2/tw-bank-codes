@@ -3,7 +3,7 @@
  "dataset": "https://data.gov.tw/dataset/24323",
  "publisher": "財金資訊股份有限公司",
  "license": "政府資料開放授權條款第1版",
- "dataDate": "2026-11-12",
+ "dataDate": "2026-12-10",
  "banks": [
   {
    "code": "000",
@@ -1147,7 +1147,7 @@
   },
   {
    "code": "952",
-   "name": "南農中心所屬會員"
+   "name": "財團法人農漁會南區資訊中心"
   },
   {
    "code": "953",
