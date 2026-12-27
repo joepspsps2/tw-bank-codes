@@ -69,6 +69,15 @@ export function branchesOf(bankCode) {
 }
 
 /**
+ * 分行所屬的機構名稱；查不到分行回 null。
+ * 多家農漁會共用一個總代號時，bankName() 回的是總代號的名稱，這裡回實際的那一家。
+ */
+export function institutionName(bankCode, branchCode) {
+  if (branchName(bankCode, branchCode) === null) return null;
+  return own(own(branchesData.institutions, clean(bankCode)), clean(branchCode)) ?? bankName(bankCode);
+}
+
+/**
  * 拆 7 碼的「銀行＋分行」代碼（例：0040037、004-0037、004 0037）→ { bank, branch }；格式不對回 null。
  * 只看格式，不保證代碼存在；要確認存在用 branchName()。
  */

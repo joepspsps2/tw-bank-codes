@@ -1,11 +1,11 @@
 {
-  "checkedOn": "2026-11-12",
-  "dataDate": "2026-11-12",
+  "checkedOn": "2026-12-27",
+  "dataDate": "2026-12-27",
   "banks": 296,
-  "branches": 4989,
+  "branches": 4992,
   "source": "https://www.fisc.com.tw/TC/OPENDATA/R2_Location.csv",
   "lastAttempt": {
-    "on": "2026-11-16",
-    "result": "HTTP 403"
+    "on": "2026-12-27",
+    "result": "ok（手動提供 CSV）"
   }
 }
