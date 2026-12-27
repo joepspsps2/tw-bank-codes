@@ -78,13 +78,16 @@ def parse(raw: bytes) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
     rows = list(csv.reader(io.StringIO(text)))
     if not rows or [c.strip() for c in rows[0][:3]] != HEADER:
         sys.exit(f'表頭變了，先人工看過：{rows[0] if rows else "（空檔）"}')
-    banks: dict[str, str] = {}
+    head_names: dict[str, list[str]] = {}
     for r in rows[1:]:
         if len(r) < 3:
             continue
         code, branch, name = r[0].strip(), r[1].strip(), r[2].strip()
         if not branch and len(code) == 3 and code.isdigit() and name:
-            banks[code] = name
+            head_names.setdefault(code, []).append(name)
+    # 同一代號可能有兩列總機構（例：952），結果不能跟著列的順序變：
+    # 先取不是「…所屬會員」這種群組稱呼的那個，再依字串排序
+    banks = {code: min(names, key=lambda n: ('所屬會員' in n, n)) for code, names in head_names.items()}
     branches: dict[str, dict[str, str]] = {}
     for r in rows[1:]:
         if len(r) < 4:
