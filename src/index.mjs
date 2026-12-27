@@ -10,12 +10,13 @@ import banksData from './banks.json' with { type: 'json' };
 import branchesData from './branches.json' with { type: 'json' };
 
 /** 資料出處與日期（dataDate＝資料內容最後一次有變、從官方抓下來的那天，台灣日期） */
+// 兩個資料檔由產生器一起寫、這些欄位相同；讀 banks.json，只查銀行時打包工具才能丟掉分行資料
 export const BANK_DATA_META = Object.freeze({
-  dataDate: branchesData.dataDate,
-  source: branchesData.source,
-  dataset: branchesData.dataset,
-  publisher: branchesData.publisher,
-  license: branchesData.license,
+  dataDate: banksData.dataDate,
+  source: banksData.source,
+  dataset: banksData.dataset,
+  publisher: banksData.publisher,
+  license: banksData.license,
 });
 
 /** 總機構清單（依代碼排序） */
@@ -23,10 +24,14 @@ export const TW_BANKS = Object.freeze(banksData.banks.map((b) => Object.freeze({
 
 const BANK_NAMES = new Map(TW_BANKS.map((b) => [b.code, b.name]));
 
+function freezeTable(data) {
+  return Object.freeze(
+    Object.fromEntries(Object.entries(data.branches).map(([b, m]) => [b, Object.freeze({ ...m })])),
+  );
+}
+
 /** 銀行 3 碼 → 分行 4 碼 → 分行名稱（唯讀） */
-export const TW_BRANCHES = Object.freeze(
-  Object.fromEntries(Object.entries(branchesData.branches).map(([b, m]) => [b, Object.freeze({ ...m })])),
-);
+export const TW_BRANCHES = /* @__PURE__ */ freezeTable(branchesData);
 
 const EMPTY = Object.freeze({});
 
