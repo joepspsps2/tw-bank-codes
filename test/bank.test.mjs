@@ -167,3 +167,13 @@ test('產生器：拿到錯誤網頁（被擋）不收', () => {
   assert.notEqual(r.status, 0);
   assert.match(r.stderr, /網頁不是 CSV/);
 });
+
+test('產生器：同一代號兩列總機構，不管列的順序都取同一個名稱', () => {
+  const extra = '004,,某中心所屬會員,,';
+  const [header, ...rows] = toCsv(banks, branches).trimEnd().split('\n');
+  for (const csv of [[header, extra, ...rows], [header, ...rows, extra]]) {
+    const r = run(workdir(), csv.join('\n') + '\n');
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.summary.changed, false);
+  }
+});
