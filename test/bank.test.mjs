@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
-  BANK_DATA_META, TW_BANKS, TW_BRANCHES, bankName, branchName, lookupBranch, hasBranchData, branchesOf, splitBranchCode,
+  BANK_DATA_META, TW_BANKS, TW_BRANCHES, bankName, branchName, institutionName, lookupBranch, hasBranchData, branchesOf, splitBranchCode,
 } from '../src/index.mjs';
 
 const PKG = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -52,6 +52,15 @@ test('查銀行、查分行', () => {
   assert.deepEqual(branchesOf('999'), {});
 });
 
+test('分行所屬機構：共用總代號的農漁會回實際那一家', () => {
+  assert.equal(institutionName('622', '0044'), '東河鄉農會');
+  assert.equal(branchName('622', '0044'), '東河分部');
+  assert.equal(institutionName('004', '0037'), '臺灣銀行');
+  assert.equal(institutionName(' 004 ', ' 0037 '), '臺灣銀行');
+  assert.equal(institutionName('004', '9999'), null);
+  assert.equal(institutionName(undefined, undefined), null);
+});
+
 test('怪字不會查到物件內建的東西，資料表改不動', () => {
   for (const k of ['__proto__', 'constructor', 'toString', 'hasOwnProperty']) {
     assert.equal(bankName(k), null);
@@ -59,6 +68,8 @@ test('怪字不會查到物件內建的東西，資料表改不動', () => {
     assert.deepEqual(branchesOf(k), {}, k);
     assert.equal(branchName(k, 'toString'), null, k);
     assert.equal(branchName('004', k), null, k);
+    assert.equal(institutionName(k, 'toString'), null, k);
+    assert.equal(institutionName('004', k), null, k);
     assert.equal(lookupBranch({ '004': {} }, '004', k), null, k);
   }
   assert.equal(lookupBranch(null, '004', '0037'), null);
@@ -86,11 +97,11 @@ test('原始碼不 import 任何外部套件、不碰 Node 專屬模組（Worker
 
 // ── 產生器（Python）：用現有資料反推一份 CSV，再改幾筆看比對 ──
 
-function toCsv(banks, branches) {
+function toCsv(banks, branches, owners = institutions) {
   const lines = ['銀行代號/總機構代碼,分支機構代號,金融機構名稱,分支機構名稱,地址'];
   for (const b of banks) {
     lines.push(`${b.code},,${b.name},,`);
-    for (const [c, n] of Object.entries(branches[b.code] ?? {})) lines.push(`${b.code},${b.code}${c},${b.name},${n},某地址`);
+    for (const [c, n] of Object.entries(branches[b.code] ?? {})) lines.push(`${b.code},${b.code}${c},${owners[b.code]?.[c] ?? b.name},${n},某地址`);
   }
   return '﻿' + lines.join('\n') + '\n';
 }
@@ -110,7 +121,7 @@ function run(dir, csv, extra = []) {
 }
 
 const banks = JSON.parse(readFileSync(join(BANK_DIR, 'banks.json'), 'utf8')).banks;
-const branches = JSON.parse(readFileSync(join(BANK_DIR, 'branches.json'), 'utf8')).branches;
+const { branches, institutions } = JSON.parse(readFileSync(join(BANK_DIR, 'branches.json'), 'utf8'));
 
 test('產生器：官方檔跟現有一樣＝內容沒變、不改資料檔，只記最後確認日', () => {
   const dir = workdir();
@@ -140,6 +151,19 @@ test('產生器：算出新增、裁撤、改名，並寫新資料', () => {
   assert.equal(out.branches['004']['9998'], '新開分行');
   assert.equal(out.branches['004']['0037'], undefined);
   assert.match(out.license, /政府資料開放授權條款/);
+});
+
+test('產生器：只有所屬機構改名也算有變', () => {
+  const dir = workdir();
+  const next = structuredClone(institutions);
+  next['622']['0044'] = '改名的農會';
+  const r = run(dir, toCsv(banks, branches, next));
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.summary.changed, true);
+  assert.equal(r.summary.institutions.renamed, 1);
+  assert.equal(r.summary.branches.renamed, 0);
+  const out = JSON.parse(readFileSync(join(dir, 'branches.json'), 'utf8'));
+  assert.equal(out.institutions['622']['0044'], '改名的農會');
 });
 
 test('產生器：一次少掉超過一成分行＝拒收', () => {

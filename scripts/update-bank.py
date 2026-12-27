@@ -5,7 +5,9 @@
   資料集 https://data.gov.tw/dataset/24323（政府資料開放授權條款第1版）
   檔案   https://www.fisc.com.tw/TC/OPENDATA/R2_Location.csv
 總機構（分支機構代號空白那一列）：代碼 3 碼＋名稱 → banks.json。
-分行：銀行 3 碼 → 分行 4 碼 → 分行名稱 → branches.json。
+分行：銀行 3 碼 → 分行 4 碼 → 分行名稱 → branches.json 的 branches。
+所屬機構：分行列的金融機構名稱跟總機構列不同時（多家農漁會共用一個總代號），
+另存 銀行 3 碼 → 分行 4 碼 → 機構名稱 → branches.json 的 institutions。
 
 跟現有版本比對，算新增、裁撤、改名；內容沒變就不改資料檔（只更新 status.json 的「最後確認日」）；
 有變才寫檔、升 patch 版號（升版後要另外建 GitHub Release 才會發到 npm）。
@@ -71,7 +73,7 @@ def download(status_path: Path) -> bytes:
         sys.exit(3)
 
 
-def parse(raw: bytes) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
+def parse(raw: bytes) -> tuple[dict[str, str], dict[str, dict[str, str]], dict[str, dict[str, str]]]:
     text = raw.decode('utf-8-sig')
     if text.lstrip().lower().startswith('<'):
         sys.exit('拿到的是網頁不是 CSV（多半是被擋的錯誤頁），不收')
@@ -86,10 +88,11 @@ def parse(raw: bytes) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
         if not branch and len(code) == 3 and code.isdigit() and name:
             banks[code] = name
     branches: dict[str, dict[str, str]] = {}
+    institutions: dict[str, dict[str, str]] = {}
     for r in rows[1:]:
         if len(r) < 4:
             continue
-        code, branch, bname = r[0].strip(), r[1].strip(), r[3].strip()
+        code, branch, name, bname = (c.strip() for c in r[:4])
         if not branch or not bname or code not in banks:
             continue
         # 分支機構代號有的寫 7 碼（銀行 3 碼＋分行 4 碼），有的只寫 4 碼
@@ -98,12 +101,14 @@ def parse(raw: bytes) -> tuple[dict[str, str], dict[str, dict[str, str]]]:
         if len(branch) != 4 or not branch.isdigit():
             continue
         branches.setdefault(code, {})[branch] = bname
+        if name and name != banks[code]:
+            institutions.setdefault(code, {})[branch] = name
     nb = sum(len(v) for v in branches.values())
     if nb < MIN_BRANCHES:
         sys.exit(f'分行只抓到 {nb} 個，太少，先人工看過（表頭：{rows[0]}）')
     if len(banks) < MIN_BANKS:
         sys.exit(f'只抓到 {len(banks)} 家，太少，先人工看過')
-    return banks, branches
+    return banks, branches, institutions
 
 
 def flat(branches: dict[str, dict[str, str]]) -> dict[str, str]:
@@ -159,7 +164,7 @@ def main() -> None:
     args = ap.parse_args()
 
     raw = args.csv.read_bytes() if args.csv else download(args.status)
-    banks, branches = parse(raw)
+    banks, branches, institutions = parse(raw)
     today = taipei_today()
 
     if args.diff_only:
@@ -172,19 +177,22 @@ def main() -> None:
     old_br = load_json(out_branches) or {}
     bank_diff = diff({x['code']: x['name'] for x in old_b.get('banks', [])}, banks)
     branch_diff = diff(flat(old_br.get('branches', {})), flat(branches))
+    institution_diff = diff(flat(old_br.get('institutions', {})), flat(institutions))
     old_total = len(flat(old_br.get('branches', {})))
     if old_total and branch_diff['removed'] > old_total * MAX_REMOVED_RATIO:
         sys.exit(f'這次少了 {branch_diff["removed"]} 個分行（超過一成），先人工看過，不自動更新')
 
-    changed = any(d[k] for d in (bank_diff, branch_diff) for k in ('added', 'removed', 'renamed'))
+    changed = any(d[k] for d in (bank_diff, branch_diff, institution_diff) for k in ('added', 'removed', 'renamed'))
     version = None
     if changed:
         args.out_dir.mkdir(parents=True, exist_ok=True)
         m = meta(today)
         out_banks.write_text(json.dumps({**m, 'banks': [{'code': c, 'name': banks[c]} for c in sorted(banks)]},
                                         ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
-        out_branches.write_text(json.dumps({**m, 'branches': {c: dict(sorted(branches[c].items())) for c in sorted(branches)}},
-                                           ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+        tables = {key: {c: dict(sorted(table[c].items())) for c in sorted(table)}
+                  for key, table in (('branches', branches), ('institutions', institutions))}
+        out_branches.write_text(json.dumps({**m, **tables}, ensure_ascii=False, separators=(',', ':')) + '\n',
+                                encoding='utf-8')
         if not args.no_bump:
             version = bump_patch()
 
@@ -200,9 +208,10 @@ def main() -> None:
     args.status.write_text(json.dumps(status, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
     summary = {'changed': changed, 'version': version, 'dataDate': data_date, 'checkedOn': today,
-               'banks': bank_diff, 'branches': branch_diff}
+               'banks': bank_diff, 'branches': branch_diff, 'institutions': institution_diff}
     print(f'銀行 {len(banks)} 家、分行 {status["branches"]} 個；'
-          f'分行 新增 {branch_diff["added"]}／裁撤 {branch_diff["removed"]}／改名 {branch_diff["renamed"]}'
+          f'分行 新增 {branch_diff["added"]}／裁撤 {branch_diff["removed"]}／改名 {branch_diff["renamed"]}；'
+          f'所屬機構變動 {sum(institution_diff[k] for k in ("added", "removed", "renamed"))}'
           + (f'；升版 {version}' if version else ('；內容有變（未升版）' if changed else '；內容沒變')))
     print(json.dumps(summary, ensure_ascii=False))
 

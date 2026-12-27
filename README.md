@@ -23,11 +23,12 @@ bankName('004');              // '臺灣銀行'
 bankName('999');              // null（查不到）
 branchName('004', '0037');    // '營業部'
 branchName('004', '9999');    // null
+institutionName('622', '0044'); // '東河鄉農會'（共用總代號的農漁會，回實際那一家）
 hasBranchData('004');         // true：這家銀行有分行資料（沒有就別提示使用者「查不到分行」）
 branchesOf('004');            // { '0037': '營業部', '0059': '公庫部', … }
 splitBranchCode('004-0037');  // { bank: '004', branch: '0037' }；也收 '0040037'、'004 0037'
 TW_BANKS;                     // [{ code: '000', name: '中央銀行國庫局' }, { code: '004', name: '臺灣銀行' }, …]
-BANK_DATA_META.dataDate;      // '2026-11-12'
+BANK_DATA_META.dataDate;      // '2026-12-27'
 ```
 
 查不到一律回 `null`，不丟例外。`splitBranchCode` 只看格式（7 個數字），不保證代碼存在；要確認存在請接著呼叫 `branchName`。
@@ -37,18 +38,19 @@ BANK_DATA_META.dataDate;      // '2026-11-12'
 | 檔案 | 內容 |
 |---|---|
 | `@joelincc/tw-bank-codes/banks.json` | `banks: [{ code, name }]`，依代碼排序 |
-| `@joelincc/tw-bank-codes/branches.json` | `branches: { 銀行3碼: { 分行4碼: 分行名稱 } }` |
+| `@joelincc/tw-bank-codes/branches.json` | `branches: { 銀行3碼: { 分行4碼: 分行名稱 } }`；`institutions` 同樣的結構，只列所屬機構名稱跟總機構不同的分行 |
 | `@joelincc/tw-bank-codes/status.json` | 最後一次跟官方檔比對的日期、筆數、最後一次下載結果 |
 
 ## 資料出處與資料日期
 
 | 資料 | 出處 | 授權 | 資料日期 | 筆數 |
 |---|---|---|---|---|
-| 銀行（總機構）代碼與名稱 `banks.json` | 財金資訊股份有限公司「總分支機構位置」[`R2_Location.csv`](https://www.fisc.com.tw/TC/OPENDATA/R2_Location.csv)（[政府資料開放平臺 24323](https://data.gov.tw/dataset/24323)） | [政府資料開放授權條款第1版](https://data.gov.tw/license) | 2026-11-12 | 296 家 |
-| 分行代碼與名稱 `branches.json` | 同上 | 同上 | 2026-11-12 | 4,989 個分行 |
+| 銀行（總機構）代碼與名稱 `banks.json` | 財金資訊股份有限公司「總分支機構位置」[`R2_Location.csv`](https://www.fisc.com.tw/TC/OPENDATA/R2_Location.csv)（[政府資料開放平臺 24323](https://data.gov.tw/dataset/24323)） | [政府資料開放授權條款第1版](https://data.gov.tw/license) | 2026-12-27 | 296 家 |
+| 分行代碼與名稱 `branches.json` | 同上 | 同上 | 2026-12-27 | 4,992 個分行 |
 
 - 「資料日期」（`dataDate`）＝資料內容最後一次有變、從官方下載的那天。
 - 收錄範圍照官方檔：本國銀行、外商銀行在臺分行、信用合作社、農漁會信用部、中華郵政（700）。
+- 多家農漁會共用一個總代號時（例如 `622`），`bankName` 回總代號的名稱；要知道是哪一家，用 `institutionName(銀行, 分行)`。
 - 名稱照官方檔原樣，例如「臺灣銀行」不是「台灣銀行」、「中華郵政股份有限公司」不是「郵局」。要顯示簡稱請自己處理。
 - 這是對照表，不是即時資料。分行新設、裁撤、改名後，要等下一次更新才會反映。金額大的匯款請以銀行官方資訊為準。
 
@@ -79,9 +81,9 @@ python3 scripts/update-bank.py --csv 下載的檔.csv
 
 ## English
 
-Lookup tables for Taiwanese bank codes (3 digits) and branch codes (4 digits): `bankName('004')` → `'臺灣銀行'`, `branchName('004', '0037')` → `'營業部'`, plus `splitBranchCode('004-0037')` for the 7-digit combined form. Unknown codes return `null`. Names are in Traditional Chinese, exactly as published.
+Lookup tables for Taiwanese bank codes (3 digits) and branch codes (4 digits): `bankName('004')` → `'臺灣銀行'`, `branchName('004', '0037')` → `'營業部'`, plus `splitBranchCode('004-0037')` for the 7-digit combined form. `institutionName('622', '0044')` → `'東河鄉農會'` gives the institution a branch belongs to, for the codes shared by several farmers' and fishermen's associations. Unknown codes return `null`. Names are in Traditional Chinese, exactly as published.
 
-Data comes from the Financial Information Service Co. (FISC) open dataset “總分支機構位置” ([data.gov.tw/dataset/24323](https://data.gov.tw/dataset/24323)), released under Taiwan's Open Government Data License v1.0. Every data file carries its source and `dataDate` (currently 2026-11-12: 296 institutions, 4,989 branches), also exposed as `BANK_DATA_META`. Zero dependencies, pure ESM; runs on Node.js 22+, bundlers and Cloudflare Workers. A monthly workflow compares against the official file; the official site currently blocks automated downloads (HTTP 403), so updates may require a manual browser download — see `status.json` for the last successful check.
+Data comes from the Financial Information Service Co. (FISC) open dataset “總分支機構位置” ([data.gov.tw/dataset/24323](https://data.gov.tw/dataset/24323)), released under Taiwan's Open Government Data License v1.0. Every data file carries its source and `dataDate` (currently 2026-12-27: 296 institutions, 4,992 branches), also exposed as `BANK_DATA_META`. Zero dependencies, pure ESM; runs on Node.js 22+, bundlers and Cloudflare Workers. A monthly workflow compares against the official file; the official site currently blocks automated downloads (HTTP 403), so updates may require a manual browser download — see `status.json` for the last successful check.
 
 Works well with [`@joelincc/tw-bank-statement`](https://github.com/joepspsps2/tw-bank-statement), which parses Taiwanese online-banking statement exports.
 

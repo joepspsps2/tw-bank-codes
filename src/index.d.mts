@@ -20,6 +20,7 @@ export declare function lookupBranch(
   branchCode: string | null | undefined,
 ): string | null;
 export declare function branchName(bankCode: string | null | undefined, branchCode: string | null | undefined): string | null;
+export declare function institutionName(bankCode: string | null | undefined, branchCode: string | null | undefined): string | null;
 export declare function hasBranchData(bankCode: string | null | undefined): boolean;
 export declare function branchesOf(bankCode: string | null | undefined): Readonly<Record<string, string>>;
 export declare function splitBranchCode(code: string | null | undefined): { bank: string; branch: string } | null;
